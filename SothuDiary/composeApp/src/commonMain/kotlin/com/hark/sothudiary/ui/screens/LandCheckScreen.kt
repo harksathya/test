@@ -502,6 +502,8 @@ fun LandCheckScreen(ctx: AppContext, propertyId: String) {
                     Text(S.landChecking.s(), style = MaterialTheme.typography.bodyMedium)
                 }
             }
+            ParcelEvidenceCard(p, current, running, ctx.wide, ctx.platform::openUrl)
+
             // OSM error with nothing earlier to show
             val osmErr = current?.osmError
             if (current != null && current.osmOk && (current.osmFailedLayers.isNotEmpty() || current.osmKeptLayers.isNotEmpty())) {
