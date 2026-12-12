@@ -482,7 +482,7 @@ fun omtExtraTags(layer: String, p: Map<String, String>, geomType: Int): Map<Stri
     when (layer) {
         "poi" -> when {
             sub in SCHOOL_SUB -> t["amenity"] = sub
-            sub in HEALTH_SUB -> t["amenity"] = sub
+            sub in HEALTH_SUB || sub == "fire_station" -> t["amenity"] = sub
             sub == "marketplace" || sub == "bus_station" -> t["amenity"] = sub
             sub == "bus_stop" -> t["highway"] = "bus_stop"
             sub in SHOP_SUB -> t["shop"] = sub

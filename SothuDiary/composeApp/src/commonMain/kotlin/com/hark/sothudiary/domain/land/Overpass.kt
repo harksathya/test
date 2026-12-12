@@ -26,6 +26,7 @@ object Cat {
     const val RAIL = "rail"
     const val SCHOOL = "school"
     const val HOSPITAL = "hospital"
+    const val FIRE_STATION = "fire_station"
     const val BUS = "bus"
     const val MARKET = "market"
     const val POWER = "power"
@@ -138,6 +139,7 @@ fun classify(e: OsmElement): Classified? {
     return when {
         am in setOf("school", "college", "university", "kindergarten") -> Classified(Cat.SCHOOL, am!!, e)
         am in setOf("hospital", "clinic", "doctors") -> Classified(Cat.HOSPITAL, am!!, e)
+        am == "fire_station" -> Classified(Cat.FIRE_STATION, am, e)
         am == "marketplace" -> Classified(Cat.MARKET, am, e)
         t["shop"] in setOf("supermarket", "convenience", "general", "grocery", "greengrocer") -> Classified(Cat.MARKET, t["shop"]!!, e)
         t["power"] in setOf("line", "minor_line", "substation", "transformer") -> Classified(Cat.POWER, t["power"]!!, e)
@@ -194,7 +196,7 @@ out tags geom(${bbox(lat, lng, 5200.0)});
 way(around:400,$a)["highway"~"^(tertiary|unclassified|residential|service|track|living_street|road)(_link)?${'$'}"];
 out tags geom(${bbox(lat, lng, 600.0)});
 (
-  nwr(around:3000,$a)["amenity"~"^(school|college|university|kindergarten|hospital|clinic|doctors|marketplace|bus_station|drinking_water|water_point)${'$'}"];
+  nwr(around:3000,$a)["amenity"~"^(school|college|university|kindergarten|hospital|clinic|doctors|fire_station|marketplace|bus_station|drinking_water|water_point)${'$'}"];
   node(around:3000,$a)["highway"="bus_stop"];
   nwr(around:3000,$a)["shop"~"^(supermarket|convenience|general|grocery|greengrocer)${'$'}"];
   nwr(around:5000,$a)["railway"~"^(station|halt)${'$'}"];
@@ -245,7 +247,7 @@ object OsmLayer {
     fun categories(layer: String): Set<String> = when (layer) {
         WATER -> setOf(Cat.WATER)
         ROADS -> setOf(Cat.MAJOR_ROAD, Cat.ROAD, Cat.PROPOSED_ROAD)
-        AMENITIES -> setOf(Cat.SCHOOL, Cat.HOSPITAL, Cat.BUS, Cat.MARKET)
+        AMENITIES -> setOf(Cat.SCHOOL, Cat.HOSPITAL, Cat.FIRE_STATION, Cat.BUS, Cat.MARKET)
         UTILITIES -> setOf(Cat.POWER, Cat.WATER_SUPPLY)
         RAIL -> setOf(Cat.RAIL, Cat.RAIL_LINE, Cat.LEVEL_CROSSING)
         PROTECTED -> setOf(Cat.PROTECTED, Cat.FOREST)
@@ -289,7 +291,7 @@ out tags geom(${bbox(lat, lng, 600.0)});
         OsmLayer.AMENITIES to """
 $head
 (
-  nwr(around:3000,$a)["amenity"~"^(school|college|university|kindergarten|hospital|clinic|doctors|marketplace|bus_station)${'$'}"];
+  nwr(around:3000,$a)["amenity"~"^(school|college|university|kindergarten|hospital|clinic|doctors|fire_station|marketplace|bus_station)${'$'}"];
   node(around:3000,$a)["highway"="bus_stop"];
   nwr(around:3000,$a)["shop"~"^(supermarket|convenience|general|grocery|greengrocer)${'$'}"];
 );

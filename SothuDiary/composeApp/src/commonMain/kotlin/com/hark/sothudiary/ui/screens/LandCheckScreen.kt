@@ -386,7 +386,7 @@ private fun LandMap(p: Property, c: LandCheck?, plot: List<GeoPt>, level: LandRa
         // 2.3.0: railway line / level crossing / protected area or forest, marked at their point nearest to the plot.
         val langNow = LocalLang.current
         val extraPins = c?.features.orEmpty()
-            .filter { it.category in setOf(Cat.RAIL_LINE, Cat.LEVEL_CROSSING, Cat.PROTECTED, Cat.FOREST) && it.lat != null && it.lng != null && it.distanceM > 0.0 }
+            .filter { it.category in setOf(Cat.RAIL, Cat.RAIL_LINE, Cat.LEVEL_CROSSING, Cat.FIRE_STATION, Cat.PROTECTED, Cat.FOREST) && it.lat != null && it.lng != null && it.distanceM > 0.0 }
             .groupBy { it.category }.mapNotNull { (_, l) -> l.minByOrNull { it.distanceM } }
             .map { f -> MapPin("f-${f.category}", f.lat!!, f.lng!!, categoryLabel(f.category).of(langNow) + (if (f.name.isNotBlank()) " – " + f.name else "") + " · " + distText(f.distanceM),
                 color = if (f.category == Cat.RAIL_LINE || f.category == Cat.LEVEL_CROSSING) RAIL_COLOR else ECO_COLOR, small = true) }
@@ -712,6 +712,7 @@ private fun categoryLabel(cat: String): Tr = when (cat) {
     Cat.RAIL -> Tr("Railway station", "ரயில் நிலையம்")
     Cat.SCHOOL -> Tr("School / college", "பள்ளி / கல்லூரி")
     Cat.HOSPITAL -> Tr("Hospital / clinic", "மருத்துவமனை / மருந்தகம்")
+    Cat.FIRE_STATION -> Tr("Fire station", "தீயணைப்பு நிலையம்")
     Cat.BUS -> Tr("Bus stop", "பேருந்து நிறுத்தம்")
     Cat.MARKET -> Tr("Shop / market", "கடை / சந்தை")
     Cat.POWER -> Tr("Power line / transformer", "மின் கம்பி / மின்மாற்றி")

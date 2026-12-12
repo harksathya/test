@@ -1,5 +1,7 @@
 # Sothu Diary (சொத்து டைரி) – v3.0.2
 
+**Land Check maintenance (2026-12-12):** Added mapped fire stations in both map sources. Partial protected-area / land-use data no longer gives a clear result when neither source that answered shows a warning. Existing warnings are retained. This is map screening, not official flood, forest, ESZ or survey clearance. Verify the APK build and physical-device behavior separately.
+
 A personal property-deal tracker for a buyer in Madurai, Tamil Nadu. Keep every lead you see on
 YouTube / Instagram / Facebook / WhatsApp, the brokers behind them, every call and promise, voice notes,
 the documents you have verified – and get a detailed, explainable **price check** against Madurai market

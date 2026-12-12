@@ -1,5 +1,7 @@
 # Sothu Diary – agent handoff notes (read this first)
 
+**Land Check maintenance (2026-12-12):** Added mapped fire stations in both map sources. Partial protected-area / land-use data no longer gives a clear result when neither source that answered shows a warning. Existing warnings are retained. This is map screening, not official flood, forest, ESZ or survey clearance. Verify the APK build and physical-device behavior separately.
+
 Any agent working on Sothu Diary: read this file before changing code, then `git log -10` (other agents commit
 to `main` too – always `git pull` / rebase before pushing). UPDATE this file in every commit, and always before you
 stop (rate limit, out of steps), so the next agent can continue. Keep each line short, factual and current; delete

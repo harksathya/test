@@ -556,6 +556,9 @@ fun ecoTile(c: LandCheck): TileResult {
         pa != null && pa.distanceM <= LandRules.ESZ_MAX_M -> TileResult(LandTile.ECO, LandRating.FAIR, LandReason.ESZ_POSSIBLE, listOf(nm(pa), distText(pa.distanceM)), notes)
         forest != null && forest.distanceM <= LandRules.FOREST_NEAR_M -> TileResult(LandTile.ECO, LandRating.FAIR, LandReason.NEAR_FOREST, listOf(distText(forest.distanceM), nm(forest)), notes)
         lulcForest != null -> TileResult(LandTile.ECO, LandRating.FAIR, LandReason.NEAR_FOREST, listOf("0 m", lulcLabel(lulcForest)), notes)
+        // A working source cannot clear what the missing source was meant to check.
+        c.layerFailed(OsmLayer.PROTECTED) || c.layerFailed(OsmLayer.LANDUSE) ->
+            TileResult(LandTile.ECO, LandRating.UNKNOWN, LandReason.LAYER_FAILED, notes = notes)
         else -> TileResult(LandTile.ECO, LandRating.GOOD, LandReason.NO_PROTECTED, listOf(distText(LandRules.ESZ_MAX_M)), notes)
     }
 }
