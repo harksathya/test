@@ -1,5 +1,6 @@
 package com.hark.sothudiary.ui.screens
 
+import androidx.compose.material.icons.filled.ChevronRight
 import com.hark.sothudiary.domain.ai.llm
 import com.hark.sothudiary.domain.ai.hasAiKey
 import androidx.compose.animation.AnimatedVisibility
@@ -225,27 +226,27 @@ fun CheckTilesRow(ctx: AppContext, p: Property, check: PriceCheck) {
     val lang = LocalLang.current
     val lines = checkLines(ctx, p, check, lang)
     val landRunning = CheckRunner.isRunning("land", p.id)
-    Text(S4.checks.s(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CheckTile(
-            Icons.Filled.Insights, S4.priceCheckTile.s(),
-            lines.price ?: if (check.estimate.comparables.isEmpty()) S4.noComparables.s() + " · " + S4.notChecked.s().substringAfter("· ") else S4.notChecked.s(),
-            if (lines.price != null) verdictColor(check.verdict) else null, Modifier.weight(1f),
-        ) { ctx.nav.push(Route.PriceCheck(p.id)) }
-        CheckTile(
-            Icons.Filled.Layers, S4.landCheckTile.s(),
-            when {
-                landRunning -> S4.checking.s()
-                p.lat == null || p.lng == null -> S4.needPin.s()
-                else -> lines.land ?: S4.notChecked.s()
-            },
-            lines.landLevel?.let(::ratingColor), Modifier.weight(1f),
-        ) { ctx.nav.push(Route.LandCheck(p.id)) }
-        CheckTile(
-            Icons.Filled.AccountBalance, S4.gvTile.s(), lines.gv ?: S4.notChecked.s(),
-            if (p.registry.guideline != null) MaterialTheme.colorScheme.primary else null, Modifier.weight(1f),
-        ) { ctx.nav.push(Route.Guideline(p.id)) }
-    }
+    Text(Tr("Choose a check for this property", "இந்தச் சொத்துக்கு செய்ய வேண்டிய சோதனையைத் தேர்ந்தெடுங்கள்").s(),
+        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    CheckTile(
+        Icons.Filled.Layers, S4.landCheckTile.s(),
+        when {
+            landRunning -> S4.checking.s()
+            !com.hark.sothudiary.ui.map.isValidCoord(p.lat, p.lng) || p.pinFromPlaceSearch -> S4.needPin.s()
+            else -> lines.land ?: Tr("Map, water, roads and nearby risks", "வரைபடம், நீர், சாலை, சுற்றுப்புற அபாயங்கள்").s()
+        },
+        lines.landLevel?.let(::ratingColor), Modifier.fillMaxWidth(),
+    ) { ctx.nav.push(Route.LandCheck(p.id)) }
+    CheckTile(
+        Icons.Filled.Insights, S4.priceCheckTile.s(),
+        lines.price ?: Tr("Compare asking price and market rates", "கேட்கும் விலையையும் சந்தை விலையையும் ஒப்பிடுங்கள்").s(),
+        if (lines.price != null) verdictColor(check.verdict) else null, Modifier.fillMaxWidth(),
+    ) { ctx.nav.push(Route.PriceCheck(p.id)) }
+    CheckTile(
+        Icons.Filled.AccountBalance, S4.gvTile.s(),
+        lines.gv ?: Tr("Guideline value and registration cost", "வழிகாட்டி மதிப்பு, பதிவுச் செலவு").s(),
+        if (p.registry.guideline != null) MaterialTheme.colorScheme.primary else null, Modifier.fillMaxWidth(),
+    ) { ctx.nav.push(Route.Guideline(p.id)) }
     // 2.8.0: documents and the EC / ownership check.
     val docRunning = CheckRunner.isRunning("docs", p.id)
     val flags = p.docAnalysis?.flags.orEmpty()
@@ -266,19 +267,19 @@ fun CheckTilesRow(ctx: AppContext, p: Property, check: PriceCheck) {
 private fun CheckTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, line: String, accent: Color?, modifier: Modifier, onClick: () -> Unit) {
     val c = accent ?: MaterialTheme.colorScheme.outline
     Surface(
-        onClick = onClick, modifier = modifier.fillMaxHeight(), shape = RoundedCornerShape(14.dp),
+        onClick = onClick, modifier = modifier, shape = RoundedCornerShape(14.dp),
         color = if (accent != null) accent.copy(alpha = if (LocalBrand.current.dark) 0.18f else 0.08f) else MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, c.copy(alpha = 0.5f)),
     ) {
-        Column(Modifier.padding(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = accent ?: MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = accent ?: MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(line, style = MaterialTheme.typography.bodySmall, color = if (accent != null) com.hark.sothudiary.ui.theme.readable(accent) else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(4.dp))
-            Text(line, style = MaterialTheme.typography.bodySmall, color = if (accent != null) com.hark.sothudiary.ui.theme.readable(accent) else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 4, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Filled.ChevronRight, contentDescription = null)
         }
     }
 }
@@ -582,7 +583,7 @@ fun GuidelineScreen(ctx: AppContext, propertyId: String) {
         if (p == null) { Box(Modifier.padding(pad)) { EmptyState(Icons.Filled.AccountBalance, S.notFound.s(), "") }; return@Scaffold }
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             GuidelineDutyCard(ctx, p)
-            LandDetailsSection(ctx, p, initiallyOpen = true)
+            LandRecordLink(ctx, p)
             StatusPanel(GvSession.lines(p.id))
         }
     }
@@ -647,6 +648,25 @@ fun LandDetailsSection(ctx: AppContext, p: Property, initiallyOpen: Boolean = fa
         }
     }
     if (editing) LandDetailsDialog(ctx, p) { editing = false }
+}
+
+@Composable
+fun LandRecordLink(ctx: AppContext, p: Property) {
+    val lang = LocalLang.current
+    CheckTile(Icons.Filled.Description, S4.landDetails.s(), landSummary(p.land, lang).ifBlank { S4.landEmpty.s() },
+        null, Modifier.fillMaxWidth()) { ctx.nav.push(Route.PropertyLandRecord(p.id)) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PropertyLandRecordScreen(ctx: AppContext, id: String) {
+    val p = ctx.repo.data.properties.firstOrNull { it.id == id }
+    Scaffold(topBar = { AppTopBar(S4.landDetails.s(), ctx.toggleLang, onBack = { ctx.nav.pop() }, subtitle = p?.title) }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+            if (p == null) EmptyState(Icons.Filled.Description, S.notFound.s(), "")
+            else LandDetailsSection(ctx, p, initiallyOpen = true)
+        }
+    }
 }
 
 /** Editor of the shared land record: pickers from the bundled LGD village list, paste-and-read, fill from the pin. */

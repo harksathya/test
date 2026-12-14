@@ -1,5 +1,7 @@
 package com.hark.sothudiary.ui.map
 
+import com.hark.sothudiary.i18n.Tr
+import kotlinx.coroutines.Job
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,8 +67,8 @@ import com.hark.sothudiary.i18n.S
 import com.hark.sothudiary.i18n.s
 import com.hark.sothudiary.i18n.f
 import com.hark.sothudiary.ui.theme.LocalBrand
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the picker returns: the point plus area / taluk / district from reverse geocoding (may be blank offline). */
 data class PickedLocation(
@@ -112,13 +114,14 @@ private fun LocationPickerContent(
 ) {
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(initial) }
-    var query by remember { mutableStateOf(if (initial == null) initialQuery else "") }
+    var query by remember { mutableStateOf(initialQuery) }
     var results by remember { mutableStateOf<List<GeoPlace>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
-    var searchedFor by remember { mutableStateOf("") }
-    var showResults by remember { mutableStateOf(initial == null && initialQuery.isNotBlank()) }
+    var showResults by remember { mutableStateOf(false) }
+    var searchJob by remember { mutableStateOf<Job?>(null) }
     var locating by remember { mutableStateOf(false) }
     var resolving by remember { mutableStateOf(false) }
+    var reverseJob by remember { mutableStateOf<Job?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var cameraKey by remember { mutableIntStateOf(0) }
     var manual by remember { mutableStateOf(!platformHasMap) }
@@ -128,29 +131,39 @@ private fun LocationPickerContent(
     val msgOffline = S.searchOffline.s()
     val msgNoLocation = S.locationUnavailable.s()
 
-    // Debounced search: waits for typing to pause; Geocoder itself keeps >= 1 s between requests.
-    LaunchedEffect(query) {
+    fun submitSearch() {
         val q = query.trim()
-        if (q.length < 3 || !showResults) return@LaunchedEffect
-        delay(700)
+        if (q.length < 3) return
+        searchJob?.cancel()
+        showResults = true
         searching = true
-        val r = Geocoder.search(q, nearLat = picked?.lat ?: DEFAULT_MAP_CENTER.lat, nearLng = picked?.lng ?: DEFAULT_MAP_CENTER.lng)
-        searching = false
-        searchedFor = q
-        results = r
-        message = if (r.isEmpty()) msgNoResults else null
+        results = emptyList()
+        message = null
+        searchJob = scope.launch {
+            val found = Geocoder.search(q, nearLat = picked?.lat, nearLng = picked?.lng)
+            if (query.trim() == q) {
+                searching = false
+                results = found
+                if (showResults) message = if (found.isEmpty()) msgNoResults else null
+            }
+        }
     }
+
+    // Pre-filled place on opening is one search, not an autocomplete request on each keystroke.
+    LaunchedEffect(Unit) { if (initial == null && initialQuery.isNotBlank()) submitSearch() }
 
     fun movePin(lat: Double, lng: Double, recenter: Boolean, known: GeoPlace? = null) {
         picked = known?.toPicked() ?: PickedLocation(lat, lng, picked?.locality ?: "", picked?.taluk ?: "", picked?.district ?: "", "")
         latText = dec(lat, 6)
         lngText = dec(lng, 6)
         if (recenter) cameraKey++
+        reverseJob?.cancel()
+        resolving = false
         if (known == null) {
-            // Reverse geocode to fill area / taluk / district.
-            scope.launch {
-                resolving = true
-                val place = Geocoder.reverse(lat, lng)
+            // The coordinates stay usable offline; resolving the optional address is time-bounded.
+            resolving = true
+            reverseJob = scope.launch {
+                val place = withTimeoutOrNull(3500) { Geocoder.reverse(lat, lng) }
                 resolving = false
                 val cur = picked
                 if (cur != null && cur.lat == lat && cur.lng == lng) {
@@ -170,7 +183,7 @@ private fun LocationPickerContent(
         ) {
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = S.cancel.s(), tint = LocalBrand.current.onBar) }
             Text(S.pickLocation.s(), color = LocalBrand.current.onBar, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            TextButton(onClick = { picked?.let(onPicked) }, enabled = picked != null) {
+            TextButton(onClick = { picked?.let(onPicked) }, enabled = picked != null && !resolving) {
                 Text(S.useThisLocation.s(), color = LocalBrand.current.onBar.copy(alpha = if (picked != null) 1f else 0.5f), fontWeight = FontWeight.Bold)
             }
         }
@@ -178,9 +191,13 @@ private fun LocationPickerContent(
         Column(Modifier.zIndex(2f).background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 8.dp)) {
             OutlinedTextField(
                 value = query,
-                onValueChange = { query = it; showResults = true; message = null },
+                onValueChange = {
+                    searchJob?.cancel(); searching = false; query = it; showResults = false; results = emptyList(); message = null
+                },
                 placeholder = { Text(S.searchPlaceHint.s()) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                leadingIcon = { IconButton(onClick = ::submitSearch, enabled = query.trim().length >= 3 && !searching) {
+                    Icon(Icons.Filled.Search, contentDescription = Tr("Search place", "ஊரைத் தேடு").s())
+                } },
                 trailingIcon = {
                     when {
                         searching -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -189,15 +206,7 @@ private fun LocationPickerContent(
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    scope.launch {
-                        searching = true
-                        results = Geocoder.search(query, nearLat = picked?.lat, nearLng = picked?.lng)
-                        searching = false
-                        showResults = true
-                        message = if (results.isEmpty()) msgNoResults else null
-                    }
-                }),
+                keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -238,7 +247,7 @@ private fun LocationPickerContent(
                     Spacer(Modifier.width(6.dp))
                     val la = parseDouble(latText)
                     val ln = parseDouble(lngText)
-                    val valid = la != null && ln != null && la in -90.0..90.0 && ln in -180.0..180.0
+                    val valid = isValidCoord(la, ln)
                     Button(onClick = { if (la != null && ln != null) { showResults = false; movePin(la, ln, recenter = true) } }, enabled = valid) {
                         Text(S.ok.s())
                     }

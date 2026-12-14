@@ -1,5 +1,6 @@
 package com.hark.sothudiary.ui.screens
 
+import com.hark.sothudiary.i18n.Tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,9 +50,12 @@ fun MoreScreen(ctx: AppContext) {
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            SectionTitle(Tr("Contacts", "தொடர்புகள்").s())
             MoreItem(Icons.Filled.Groups, S.tabBrokers.s(), S.nBrokers.f(data.brokers.size), Color(0xFF0B5CAD)) { ctx.nav.switchTab(Tab.BROKERS) }
+            SectionTitle(Tr("Area & registration tools", "பகுதி விலை & பதிவுக் கருவிகள்").s())
             MoreItem(Icons.Filled.QueryStats, S.tabAreaRates.s(), S.areaRatesSub.s(), Color(0xFF7C4DFF)) { ctx.nav.switchTab(Tab.AREA_RATES) }
             MoreItem(Icons.Filled.Gavel, S.guidelineValues.s(), S.guidelineSub.s(), Color(0xFF00897B)) { ctx.nav.switchTab(Tab.GUIDELINES) }
+            SectionTitle(Tr("App & backup", "ஆப் & காப்புப்பிரதி").s())
             MoreItem(Icons.Filled.Settings, S.settings.s(), S.settingsSub.s(), Color(0xFF546E7A)) { ctx.nav.switchTab(Tab.SETTINGS) }
         }
     }

@@ -1,5 +1,13 @@
 package com.hark.sothudiary.ui.screens
 
+import com.hark.sothudiary.domain.Geocoder
+import com.hark.sothudiary.domain.GeoPlace
+import com.hark.sothudiary.domain.land.hasConfirmedLandPin
+import com.hark.sothudiary.domain.land.landLocationHint
+import com.hark.sothudiary.domain.land.selectVillagePreview
+import com.hark.sothudiary.ui.map.LocationPickerDialog
+import com.hark.sothudiary.ui.map.PickedLocation
+import com.hark.sothudiary.ui.map.toPicked
 import com.hark.sothudiary.domain.ai.llm
 import com.hark.sothudiary.domain.ai.hasAiKey
 import androidx.compose.foundation.background
@@ -431,25 +439,50 @@ fun LandCheckScreen(ctx: AppContext, propertyId: String) {
     }
     // 2.4.0: the check runs in the app scope (CheckRunner) – leaving this screen no longer cancels it.
     val running = com.hark.sothudiary.domain.CheckRunner.isRunning("land", p.id)
+    val hasSavedPin = isValidCoord(p.lat, p.lng)
+    val confirmedPin = hasConfirmedLandPin(p)
+    val hint = remember(p.id, p.land, p.locality, p.taluk, p.district, p.sourceCaption) { landLocationHint(p) }
+    var villagePreview by remember(p.id, hint) { mutableStateOf<GeoPlace?>(null) }
+    var lookupDone by remember(p.id, hint) { mutableStateOf(false) }
+    var picking by remember(p.id) { mutableStateOf(false) }
+    LaunchedEffect(p.id, hint, hasSavedPin) {
+        if (!hasSavedPin && hint.query.isNotBlank()) {
+            lookupDone = false
+            villagePreview = selectVillagePreview(hint, Geocoder.search(hint.query, limit = 6))
+            lookupDone = true
+        }
+    }
+    val preview = when {
+        hasSavedPin -> PickedLocation(p.lat!!, p.lng!!, p.locality, p.taluk, p.district, p.address)
+        else -> villagePreview?.toPicked()
+    }
+    val changePin = Tr("Change pin / enter coordinates", "பின்னை மாற்று / அட்சம், தீர்க்கம் உள்ளிடு")
+
     var drawing by remember { mutableStateOf(false) }
     var askKey by remember { mutableStateOf(false) }
     val hasKey = data.settings.hasAiKey
     val saved = landCheckFor(data, p.id)
-    val current = saved?.takeIf { it.key == landCheckKey(p) }
+    val current = saved?.takeIf { confirmedPin && it.key == landCheckKey(p) }
     val assessment = current?.takeIf { it.hasAnyData() }?.let { assessLand(it, p, hasKey) }
     val typeText = p.type.tr().of(Lang.EN)
 
+    var attemptedKey by remember(p.id) { mutableStateOf<String?>(null) }
+
     fun run() {
-        if (running || p.lat == null || p.lng == null) return
+        if (running || !confirmedPin) return
+        attemptedKey = landCheckKey(p)
         com.hark.sothudiary.domain.CheckRunner.land(ctx.repo, p, typeText)
     }
     // Like the price check: run when there is no recent check for this pin / outline / size.
-    LaunchedEffect(p.id, landCheckKey(p)) { if (freshLandCheck(ctx.repo.data, p) == null) run() }
+    LaunchedEffect(p.id, landCheckKey(p), confirmedPin, running) {
+        if (!running && confirmedPin && freshLandCheck(ctx.repo.data, p) == null &&
+            attemptedKey != landCheckKey(p)) run()
+    }
 
     Scaffold(
         topBar = {
             AppTopBar(S.landCheck.s(), ctx.toggleLang, onBack = { ctx.nav.pop() }, subtitle = p.title, actions = {
-                IconButton(onClick = { run() }, enabled = !running && p.lat != null) { Icon(Icons.Filled.Refresh, contentDescription = S.refreshLandCheck.s()) }
+                IconButton(onClick = { run() }, enabled = !running && confirmedPin) { Icon(Icons.Filled.Refresh, contentDescription = S.refreshLandCheck.s()) }
             })
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -458,11 +491,40 @@ fun LandCheckScreen(ctx: AppContext, propertyId: String) {
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (p.lat == null || p.lng == null) {
-                SectionCard {
-                    Text(S.landNeedPin.s())
-                    TextButton(onClick = { ctx.nav.push(Route.PropertyEdit(p.id)) }) { Text(S.pickOnMap.s()) }
+            if (!confirmedPin) {
+                SectionCard(title = Tr("Property location", "சொத்தின் இடம்").s()) {
+                    if (preview != null) {
+                        Text(preview.address.ifBlank { hint.query }, style = MaterialTheme.typography.titleSmall)
+                        if (platformHasMap) {
+                            Box(Modifier.fillMaxWidth().height(235.dp).clip(MaterialTheme.shapes.medium)) {
+                                GeoMap(
+                                    modifier = Modifier.fillMaxSize(),
+                                    pins = listOf(MapPin("village-preview", preview.lat, preview.lng, hint.village)),
+                                    centerLat = preview.lat, centerLng = preview.lng, zoom = 15.0,
+                                    cameraKey = preview.lat to preview.lng, onTap = { _, _ -> picking = true },
+                                )
+                            }
+                            Text(com.hark.sothudiary.i18n.S4.osmCredit.s(), style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text(Tr("Approximate place from the listing, not the actual plot. Move or confirm the pin before running checks.",
+                            "விளம்பரத்தில் உள்ள ஊரின் தோராயமான இடம். இது சொத்தின் துல்லியமான மனை அல்ல. சோதனைக்கு முன் பின்னைச் சரிபாருங்கள்.").s(),
+                            style = MaterialTheme.typography.bodySmall)
+                    } else if (hint.query.isNotBlank() && !lookupDone) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(Tr("Finding the village: ", "ஊரைத் தேடுகிறது: ").s() + hint.query)
+                        }
+                    } else {
+                        Text(if (hint.query.isBlank()) S.landNeedPin.s() else
+                            Tr("Couldn't match one village. Search or enter the plot coordinates.",
+                                "ஒரே ஊரை உறுதியாகக் கண்டுபிடிக்க முடியவில்லை. ஊரைத் தேடுங்கள் அல்லது சொத்தின் coordinates-ஐ உள்ளிடுங்கள்.").s())
+                    }
+                    Button(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                        Text(if (preview != null) Tr("Verify plot pin", "சொத்தின் பின்னைச் சரிபார்").s() else changePin.s())
+                    }
                 }
+                LandRecordLink(ctx, p)
                 return@Column
             }
             val plot = current?.plot?.takeIf { it.size >= 3 } ?: plotOutline(p)?.first.orEmpty()
@@ -490,6 +552,7 @@ fun LandCheckScreen(ctx: AppContext, propertyId: String) {
                         plot.isNotEmpty() -> S.assumedCircle.s(); else -> S.pinOnlyNote.s() },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
                 )
+                TextButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) { Text(changePin.s()) }
                 OutlinedButton(onClick = { drawing = true }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Icon(Icons.Filled.CropFree, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                     Text(if (p.boundary.size >= 3) S.editCorners.f(p.boundary.size) else S.drawCorners.s())
@@ -521,7 +584,9 @@ fun LandCheckScreen(ctx: AppContext, propertyId: String) {
 
             if (assessment != null && current != null) {
                 BannerBox(assessment, current, compact = false)
-                TileGrid(assessment.allTiles, ctx.wide)
+                CollapsibleSection(Tr("All risk checks", "அனைத்து அபாயச் சோதனைகள்").s(), Icons.Filled.Layers, initiallyOpen = true) {
+                    TileGrid(assessment.allTiles, ctx.wide)
+                }
                 Text(S.landCheckedOn.f(formatDateShort(current.fetchedAt, lang)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 // ---- AI part (2.6.0: always shown; the online search runs when the user taps it, with the chosen provider) ----
@@ -617,10 +682,13 @@ fun LandCheckScreen(ctx: AppContext, propertyId: String) {
             }
 
             // ---- 2.4.0: the shared land details (survey number, patta … – one record for the whole app) ----
-            LandDetailsSection(ctx, p)
+            LandRecordLink(ctx, p)
 
             // ---- 2.4.0: Status / நிலை – every source, ✓ / ✗ with the reason ----
-            StatusPanel(current?.status.orEmpty(), runningSince = com.hark.sothudiary.domain.CheckRunner.running["land:" + p.id])
+            CollapsibleSection(Tr("Check sources & status", "சோதனை ஆதாரங்கள் & நிலை").s(), Icons.Filled.Layers,
+                summary = if (running) S.landChecking.s() else "") {
+                StatusPanel(current?.status.orEmpty(), runningSince = com.hark.sothudiary.domain.CheckRunner.running["land:" + p.id])
+            }
 
             Button(onClick = { run() }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
                 if (running) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -630,13 +698,16 @@ fun LandCheckScreen(ctx: AppContext, propertyId: String) {
             Text(S.landDisclaimer.s(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // 2.7.1: ODbL attribution for the OpenStreetMap data (Overpass and OpenFreeMap tiles).
             Text(com.hark.sothudiary.i18n.S71.mapCredit.s(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row {
-                TextButton(onClick = { ctx.platform.openUrl(TN_ESERVICES_URL) }) { Text(S.openEservices.s()) }
-            }
             Spacer(Modifier.height(24.dp))
         }
     }
 
+    if (picking) {
+        LocationPickerDialog(ctx.platform, preview, hint.query, onDismiss = { picking = false }, onPicked = { loc ->
+            ctx.repo.setPropertyLocation(p.id, loc.lat, loc.lng, loc.locality, loc.taluk, loc.district, loc.address)
+            picking = false
+        })
+    }
     if (drawing) {
         BoundaryEditor(
             p = p,

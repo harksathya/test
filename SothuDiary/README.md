@@ -1,4 +1,4 @@
-# Sothu Diary (சொத்து டைரி) – v3.0.2
+# Sothu Diary (சொத்து டைரி) – v3.1.1
 
 **Land Check maintenance (2026-12-12):** Added mapped fire stations in both map sources. Partial protected-area / land-use data no longer gives a clear result when neither source that answered shows a warning. Existing warnings are retained. This is map screening, not official flood, forest, ESZ or survey clearance. Verify the APK build and physical-device behavior separately.
 
@@ -10,6 +10,13 @@ rates and a **Go / Hold / Drop** suggestion. Tamil and English throughout (one-t
 Debug APK (latest build): https://github.com/harksathya/test/releases/download/sothu-diary-latest/SothuDiary.apk
 
 **Agents:** read and keep [HANDOFF.md](HANDOFF.md) up to date (what is done, in progress, not working, yet to start).
+
+## Navigation and Land Check update (2026-12-14)
+
+- Property pages have **Overview** and **Checks** tabs. Checks opens Land, Price, Guideline/Duty, Documents/EC and the shared Land Record separately; the document checklist stays with Checks. The shared record is edited in one place.
+- **Land Check** opens the saved pin directly. With only a place name from the listing or land record, it previews a matching village and labels it approximate. It does not claim a village centre is the actual plot. Verify/move the pin or enter latitude/longitude without reopening the editor. Ambiguous or missing matches fall back to manual selection. A corrected pin is saved without discarding notes, documents, or boundary edits.
+- Home separates daily actions from browse/research shortcuts; Properties keeps grouping next to filters; More groups contacts and research tools. Editing and Settings now have category tabs instead of one long page.
+- Place search uses the app's existing OSM [Nominatim service](https://operations.osmfoundation.org/policies/nominatim/) for occasional user-triggered searches; no network requests while typing. A map report is still screening evidence, not official clearing of the parcel.
 
 ## What's new in v3.1.1
 - Skipped the sign-in screen? Settings now opens with **Google sign-in & Drive backup** as the first card, with a

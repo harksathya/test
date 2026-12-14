@@ -298,6 +298,12 @@ private fun WideLayout(ctx: AppContext) {
         val top = ctx.nav.top
         val selectedId = when (top) {
             is Route.PropertyDetail -> top.id
+            is Route.PropertyChecks -> top.id
+            is Route.PropertyLandRecord -> top.id
+            is Route.LandCheck -> top.propertyId
+            is Route.PriceCheck -> top.propertyId
+            is Route.Guideline -> top.propertyId
+            is Route.Documents -> top.propertyId
             is Route.BrokerDetail -> top.id
             else -> null
         }
@@ -337,6 +343,8 @@ private fun TabScreen(ctx: AppContext, selectedId: String?, tab: Tab = ctx.nav.t
 private fun RouteScreen(ctx: AppContext, r: Route) {
     when (r) {
         is Route.PropertyDetail -> PropertyDetailScreen(ctx, r.id)
+        is Route.PropertyChecks -> com.hark.sothudiary.ui.screens.PropertyChecksScreen(ctx, r.id)
+        is Route.PropertyLandRecord -> com.hark.sothudiary.ui.screens.PropertyLandRecordScreen(ctx, r.id)
         is Route.PropertyEdit -> PropertyEditScreen(ctx, r)
         is Route.BrokerDetail -> BrokerDetailScreen(ctx, r.id)
         is Route.BrokerEdit -> BrokerEditScreen(ctx, r)

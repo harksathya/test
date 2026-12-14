@@ -1,5 +1,6 @@
 package com.hark.sothudiary.ui.screens
 
+import com.hark.sothudiary.i18n.Tr
 import com.hark.sothudiary.domain.ai.hasAiKey
 import com.hark.sothudiary.ui.components.GeminiSetupCard
 
@@ -116,14 +117,11 @@ fun HomeScreen(ctx: AppContext) {
         }
 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            // ---- Quick actions ----
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            SectionTitle(Tr("Quick actions", "உடனடி செயல்கள்").s())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 QuickAction(Icons.Filled.AddHomeWork, S.addProperty.s(), MaterialTheme.colorScheme.primary) { ctx.nav.select(Route.PropertyEdit(null)) }
                 QuickAction(Icons.Filled.PhoneInTalk, S.logInteraction.s(), MaterialTheme.colorScheme.primary) { ctx.nav.select(Route.InteractionEdit(null, null, null)) }
-                QuickAction(Icons.Filled.QueryStats, S.tabAreaRates.s(), MaterialTheme.colorScheme.primary) { ctx.nav.switchTab(Tab.AREA_RATES) }
-                QuickAction(Icons.Filled.Map, S.tabMap.s(), MaterialTheme.colorScheme.primary) { ctx.nav.switchTab(Tab.MAP) }
             }
-
             if (!data.settings.hasAiKey && !data.settings.keyCardDismissed) {
                 GeminiSetupCard(ctx, onDismiss = { ctx.repo.dismissKeyCard() })
             }
@@ -178,6 +176,12 @@ fun HomeScreen(ctx: AppContext) {
                     }
                     Text(S.priceAlertsHint.s(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+
+            SectionTitle(Tr("Browse & research", "பார்க்க & ஆராய").s())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                QuickAction(Icons.Filled.QueryStats, S.tabAreaRates.s(), MaterialTheme.colorScheme.primary) { ctx.nav.switchTab(Tab.AREA_RATES) }
+                QuickAction(Icons.Filled.Map, S.tabMap.s(), MaterialTheme.colorScheme.primary) { ctx.nav.switchTab(Tab.MAP) }
             }
 
             // ---- Pipeline ----

@@ -1,5 +1,7 @@
 package com.hark.sothudiary.domain
 
+import com.hark.sothudiary.domain.land.hasConfirmedLandPin
+import com.hark.sothudiary.domain.land.landCheckKey
 import androidx.compose.runtime.mutableStateMapOf
 import com.hark.sothudiary.data.JsonRepository
 import com.hark.sothudiary.data.Property
@@ -35,26 +37,30 @@ object CheckRunner {
     /** Starts the land check of [p] unless one is running. */
     fun land(repo: JsonRepository, p: Property, typeText: String) {
         val k = "land:${p.id}"
-        if (running.containsKey(k) || p.lat == null || p.lng == null) return
+        if (running.containsKey(k) || !hasConfirmedLandPin(p)) return
+        val lat = p.lat ?: return
+        val lng = p.lng ?: return
+        val key = landCheckKey(p)
+        fun stillCurrent(): Boolean = repo.data.properties.firstOrNull { it.id == p.id }?.let {
+            hasConfirmedLandPin(it) && landCheckKey(it) == key
+        } == true
         running[k] = nowMillis()
         val settings = repo.data.settings
         scope.launch {
             try {
                 // Fill blank district / taluk / village of the land record from the pin (always editable).
-                val lat = p.lat
-                val lng = p.lng
                 val rev = runCatching { Geocoder.reverse(lat, lng) }.getOrNull()
                 if (rev != null) {
                     val dir = com.hark.sothudiary.domain.land.VillageDirectory.instance
                     val d = dir?.district(rev.district) ?: rev.district
                     val t = dir?.taluk(d, rev.taluk) ?: rev.taluk
-                    onMain { repo.fillLandFromMap(p.id, d, t, rev.locality) }
+                    onMain { if (stillCurrent()) repo.fillLandFromMap(p.id, d, t, rev.locality) }
                 }
                 val prev = landCheckFor(repo.data, p.id)
                 val r = runLandCheck(p, settings.llm(), typeText, prev, onPartial = { partial ->
-                    onMain { repo.saveLandCheck(partial) }
+                    onMain { if (stillCurrent()) repo.saveLandCheck(partial) }
                 })
-                if (r != null) onMain { repo.saveLandCheck(r) }
+                if (r != null) onMain { if (stillCurrent()) repo.saveLandCheck(r) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) {

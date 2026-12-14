@@ -1,5 +1,6 @@
 package com.hark.sothudiary.ui.screens
 
+import com.hark.sothudiary.i18n.Tr
 import androidx.compose.material.icons.filled.FileOpen
 import com.hark.sothudiary.ui.theme.LocalBrand
 import androidx.compose.foundation.layout.Arrangement
@@ -248,16 +249,19 @@ fun PropertyListScreen(ctx: AppContext, selectedId: String?) {
                             }
                         }
                         if (f.showFilters) FilterPanel(f)
-                        // Group-by chips
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Workspaces, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                            GroupBy.entries.forEach { g ->
-                                FilterChip(
-                                    selected = f.group == g,
-                                    onClick = { f.group = g },
-                                    label = { Text(g.label()) },
-                                    shape = RoundedCornerShape(50),
-                                )
+                        if (f.showFilters || f.group != GroupBy.entries.first()) {
+                            Text(Tr("Group results", "முடிவுகளை வகைப்படுத்து").s(),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Workspaces, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                GroupBy.entries.forEach { g ->
+                                    FilterChip(
+                                        selected = f.group == g,
+                                        onClick = { f.group = g },
+                                        label = { Text(g.label()) },
+                                        shape = RoundedCornerShape(50),
+                                    )
+                                }
                             }
                         }
                         Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {

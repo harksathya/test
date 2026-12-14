@@ -1,5 +1,13 @@
 # Sothu Diary – agent handoff notes (read this first)
 
+## 2026-12-14 — navigation and Land Check entry flow
+
+- Find property checks from **Property → Checks** (Land, Price, Guideline/Duty, Documents/EC, shared Land Record and checklist). Existing check providers and data are unchanged. Land Record is a single editor reached by links from checks.
+- Home, list filters, More, Edit and Settings were regrouped; the existing fields, actions, data formats and checks are retained. New optional pin confidence flag defaults to the legacy behavior for old data.
+- Saved plot coordinates take precedence. A village based on listing text or a revenue record is shown as a preview; confirmation/coordinate entry runs Land Check at the chosen pin. If a previous check is still finishing, it cannot save findings for a changed location. No new government datasets or legal clearance claims.
+- Regression tests cover navigation back stack, disambiguation, invalid coordinates and preservation of data when saving the pin. Physical phone validation: verify old saved pin, listing-only village auto view, coordinate correction, and returning to Checks from every card, in both languages.
+
+
 **Land Check maintenance (2026-12-12):** Added mapped fire stations in both map sources. Partial protected-area / land-use data no longer gives a clear result when neither source that answered shows a warning. Existing warnings are retained. This is map screening, not official flood, forest, ESZ or survey clearance. Verify the APK build and physical-device behavior separately.
 
 Any agent working on Sothu Diary: read this file before changing code, then `git log -10` (other agents commit

@@ -118,6 +118,20 @@ class JsonRepository(private val store: FileStore) : PropertyRepository {
         d.copy(properties = if (exists) d.properties.map { if (it.id == p.id) stamped else it } else listOf(stamped) + d.properties)
     }
 
+    /** Save a confirmed pin without replacing notes, documents, boundary, or other concurrent property edits. */
+    fun setPropertyLocation(id: String, lat: Double, lng: Double, locality: String, taluk: String, district: String, address: String) {
+        if (!com.hark.sothudiary.ui.map.isValidCoord(lat, lng)) return
+        update { d ->
+            d.copy(properties = d.properties.map { p ->
+                if (p.id != id) p else p.copy(
+                    lat = lat, lng = lng, address = address, pinFromPlaceSearch = false,
+                    locality = locality.ifBlank { p.locality }, taluk = taluk.ifBlank { p.taluk },
+                    district = district.ifBlank { p.district }, updatedAt = nowMillis(),
+                )
+            })
+        }
+    }
+
     fun deleteProperty(id: String) = update { d ->
         d.copy(
             properties = d.properties.filterNot { it.id == id },

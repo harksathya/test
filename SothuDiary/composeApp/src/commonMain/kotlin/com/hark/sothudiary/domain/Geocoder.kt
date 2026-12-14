@@ -22,6 +22,7 @@ data class GeoPlace(
     val taluk: String = "",
     val district: String = "",
     val state: String = "",
+    val names: Set<String> = emptySet(),
 )
 
 /**
@@ -33,12 +34,17 @@ object Geocoder {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val mutex = Mutex()
     private var lastRequest = 0L
+    private val successfulBodies = linkedMapOf<String, String>()
 
     private suspend fun get(url: String): String? = mutex.withLock {
+        successfulBodies[url]?.let { return@withLock it }
         val wait = 1100 - (nowMillis() - lastRequest)
         if (wait > 0) delay(wait)
         lastRequest = nowMillis()
-        httpGet(url, APP_USER_AGENT)
+        httpGet(url, APP_USER_AGENT)?.also { body ->
+            if (successfulBodies.size >= 128) successfulBodies.remove(successfulBodies.keys.first())
+            successfulBodies[url] = body
+        }
     }
 
     /**
@@ -57,7 +63,7 @@ object Geocoder {
     private suspend fun searchOnce(q: String, limit: Int, nearLat: Double?, nearLng: Double?): List<GeoPlace> {
         val box = if (nearLat != null && nearLng != null)
             "&viewbox=${nearLng - 0.6},${nearLat + 0.6},${nearLng + 0.6},${nearLat - 0.6}&bounded=0" else ""
-        val url = "$BASE/search?format=json&addressdetails=1&countrycodes=in&accept-language=en&limit=$limit$box&q=" + urlEncode(q)
+        val url = "$BASE/search?format=json&addressdetails=1&namedetails=1&countrycodes=in&accept-language=en&limit=$limit$box&q=" + urlEncode(q)
         val body = get(url) ?: return emptyList()
         val arr = runCatching { json.parseToJsonElement(body) as? JsonArray }.getOrNull() ?: return emptyList()
         return arr.mapNotNull { (it as? JsonObject)?.let(::toPlace) }
@@ -93,6 +99,8 @@ object Geocoder {
             taluk = taluk.takeIf { it != locality } ?: "",
             district = district,
             state = f("state"),
+            names = (o["namedetails"] as? JsonObject)?.filterKeys { it == "name" || it.startsWith("name:") || it.startsWith("alt_name") }
+                ?.values?.mapNotNull { it.str() }?.toSet().orEmpty(),
         )
     }
 }

@@ -88,6 +88,8 @@ data class Property(
     val docTexts: List<DocText> = emptyList(),
     /** 2.9.0: the EC chat (questions and answers about the documents). */
     val docChat: List<DocChatMsg> = emptyList(),
+    /** A place-name geocode is a preview until the user confirms the actual plot pin. */
+    val pinFromPlaceSearch: Boolean = false,
 )
 
 /** 2.9.0: text read from one uploaded document. */

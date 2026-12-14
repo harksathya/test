@@ -1,5 +1,9 @@
 package com.hark.sothudiary.ui.screens
 
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import com.hark.sothudiary.i18n.Tr
+import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -155,6 +159,7 @@ fun PropertyEditScreen(ctx: AppContext, route: Route.PropertyEdit) {
     var readMethods by remember(route) { mutableStateOf(listOf<String>()) }
     var captionMissing by remember(route) { mutableStateOf(false) }
     var showReader by remember { mutableStateOf(false) }
+    var approximatePin by remember(route) { mutableStateOf(existing?.pinFromPlaceSearch == true) }
     val scope = rememberCoroutineScope()
     val ytKey = data.settings.youtubeApiKey
     val isShare = existing == null && (route.prefillUrl.isNotBlank() || route.prefillCaption.isNotBlank() || route.prefillImages.isNotEmpty())
@@ -259,6 +264,7 @@ fun PropertyEditScreen(ctx: AppContext, route: Route.PropertyEdit) {
                 if (locality.isBlank() || "locality" in auto) { locality = q.substringBefore(",").trim(); auto = auto + "locality" }
                 if (taluk.isBlank() && hit.taluk.isNotBlank()) taluk = hit.taluk
                 if (district.isBlank() && hit.district.isNotBlank()) { district = hit.district; auto = auto + "district" }
+                approximatePin = true
                 auto = auto + "pin"
                 return
             }
@@ -311,16 +317,19 @@ fun PropertyEditScreen(ctx: AppContext, route: Route.PropertyEdit) {
     val needNameError = if (triedSave && title.isBlank() && locality.isBlank()) S.errTitleOrArea.s() else null
     val dirty = existing?.let {
         it.title != title || it.type != type || it.locality != locality || it.taluk != taluk || it.district != district ||
-            it.lat != lat || it.lng != lng || (it.askingPrice.takeIf { a -> a > 0 }?.toString() ?: "") != price ||
+            it.lat != lat || it.lng != lng || it.pinFromPlaceSearch != approximatePin || it.size != (sizeVal ?: 0.0) || it.unit != unit || it.sourceCaption != caption || (it.askingPrice.takeIf { a -> a > 0 }?.toString() ?: "") != price ||
             it.sourceUrl != url || it.notes != notes || it.brokerId != brokerId || it.status != status
     } ?: (title.isNotBlank() || locality.isNotBlank() || size.isNotBlank() || price.isNotBlank() || notes.isNotBlank() || lat != null)
 
     fun leave() { if (dirty) confirmDiscard = true else ctx.nav.pop() }
     PlatformBackHandler(enabled = true) { leave() }
 
+    var formTab by remember(route) { mutableStateOf(0) }
+
     fun save() {
         triedSave = true
         if (sizeError != null || priceError != null || (title.isBlank() && locality.isBlank())) {
+            formTab = 0
             ctx.platform.toast(S.fixErrors.of(lang))
             return
         }
@@ -347,6 +356,7 @@ fun PropertyEditScreen(ctx: AppContext, route: Route.PropertyEdit) {
             lat = lat,
             lng = lng,
             address = address,
+            pinFromPlaceSearch = approximatePin,
             size = sizeVal ?: 0.0,
             unit = unit,
             askingPrice = priceVal ?: 0L,
@@ -379,172 +389,191 @@ fun PropertyEditScreen(ctx: AppContext, route: Route.PropertyEdit) {
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // 2.6.0: a property sent from another phone as a .sothu file can be imported instead of typed in.
-            if (existing == null && !isShare) SectionCard { ImportSothuButton(ctx, showHint = true) }
-            if (isShare) {
-                SectionCard(accent = AutoFillColor) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = AutoFillColor)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (reading) (readStep.ifBlank { S.readingShare.s() }) else if (auto.isEmpty()) S.sharedLinkAdded.s() else S.autoFilledBanner.f(auto.size),
-                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
-                        )
-                        if (reading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    }
-                    if (!reading && readMethods.isNotEmpty()) {
-                        Text(S.readVia.f(readMethods.joinToString(", ")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (!reading && (captionMissing || platformOf(url).let { it == SourcePlatform.INSTAGRAM || it == SourcePlatform.FACEBOOK })) {
-                        if (captionMissing) Text(S.captionMissing.s(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { showReader = true }) {
-                                Icon(Icons.Filled.TravelExplore, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                                Text(S.readPost.s())
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            val labels = listOf(S.basics.s(), S.location.s(), Tr("Source & notes", "மூலம் & குறிப்புகள்").s())
+            TabRow(selectedTabIndex = formTab) {
+                labels.forEachIndexed { i, label ->
+                    Tab(selected = formTab == i, onClick = { formTab = i }, text = { Text(label, maxLines = 2) })
+                }
+            }
+            key(formTab) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    when (formTab) {
+                        0 -> {
+                            // 2.6.0: a property sent from another phone as a .sothu file can be imported instead of typed in.
+                            if (existing == null && !isShare) SectionCard { ImportSothuButton(ctx, showHint = true) }
+                            if (isShare) {
+                                SectionCard(accent = AutoFillColor) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = AutoFillColor)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            if (reading) (readStep.ifBlank { S.readingShare.s() }) else if (auto.isEmpty()) S.sharedLinkAdded.s() else S.autoFilledBanner.f(auto.size),
+                                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
+                                        )
+                                        if (reading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    }
+                                    if (!reading && readMethods.isNotEmpty()) {
+                                        Text(S.readVia.f(readMethods.joinToString(", ")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (!reading && (captionMissing || platformOf(url).let { it == SourcePlatform.INSTAGRAM || it == SourcePlatform.FACEBOOK })) {
+                                        if (captionMissing) Text(S.captionMissing.s(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = { showReader = true }) {
+                                                Icon(Icons.Filled.TravelExplore, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                                                Text(S.readPost.s())
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            SectionCard(title = S.basics.s()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Field(title, { title = it }, S.title.s(), supporting = S.titleHint.s(), error = needNameError, autoFilled = "title" in auto)
+                                    Text(S.type.s(), style = MaterialTheme.typography.labelLarge)
+                                    ChoiceChips(PropertyType.entries, type, { it.tr().s() }) { type = it; typeTouched = true; auto = auto - "type" }
+                                    if ("type" in auto) Text("✨ " + S.autoFilledCheck.s(), color = AutoFillColor, style = MaterialTheme.typography.labelMedium)
+                                    if (claims.isNotEmpty()) {
+                                        Text(S.postClaims.s(), style = MaterialTheme.typography.labelLarge)
+                                        ClaimChips(claims)
+                                    }
+                                    Text(S.status.s(), style = MaterialTheme.typography.labelLarge)
+                                    ChoiceChips(DealStatus.entries, status, { it.tr().s() }) { status = it }
+                                }
+                            }
+                            SectionCard(title = S.sizeAndPrice.s()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row {
+                                        Field(size, { size = it }, S.sizeLabel.s(), Modifier.weight(1f), keyboard = KeyboardType.Decimal, error = sizeError, autoFilled = "size" in auto)
+                                    }
+                                    ChoiceChips(AreaUnit.entries, unit, { it.tr().s() }) { unit = it }
+                                    if (sizeVal != null && sizeVal > 0) {
+                                        Text(
+                                            S.sizeConverted.f(dec(toCents(sizeVal, unit), 2), dec(toCents(sizeVal, unit) / 100.0, 3), dec(toSqft(sizeVal, unit), 0)),
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Field(price, { price = it }, S.askingPrice.s(), keyboard = KeyboardType.Text, supporting = S.priceInputHint.s(), error = priceError, autoFilled = "price" in auto)
+                                    if (priceVal != null && priceVal > 0) {
+                                        val perCent = if (sizeVal != null && sizeVal > 0) priceVal / toCents(sizeVal, unit) else null
+                                        val perSqft = if (sizeVal != null && sizeVal > 0) priceVal / toSqft(sizeVal, unit) else null
+                                        Text(
+                                            rupees(priceVal) + " = " + priceShort(priceVal, lang) +
+                                                (perCent?.let { "  •  " + priceShort(it.toLong(), lang) + S.perCentSlash.s() } ?: "") +
+                                                (perSqft?.let { "  •  " + rupees(it.toLong()) + S.perSqftSlash.s() } ?: ""),
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                            // ---- Photo ----
+                            SectionCard(title = S.photo.s(), icon = Icons.Filled.Image) {
+                                val model = ctx.platform.imagePath(imageFile) ?: imageUrl.ifBlank { null } ?: youtubeThumb(url)
+                                if (model != null) {
+                                    PropertyImage(model, type, Modifier.fillMaxWidth().height(180.dp).clip(MaterialTheme.shapes.large))
+                                    Spacer(Modifier.height(8.dp))
+                                }
+                                if (route.prefillImages.size > 1) {
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        route.prefillImages.forEach { f ->
+                                            PropertyImage(ctx.platform.imagePath(f), type, Modifier.size(64.dp).clip(MaterialTheme.shapes.small)
+                                                .border(if (f == imageFile) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
+                                                .clickable { imageFile = f })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                }
+                                OutlinedButton(onClick = { ctx.platform.pickImage { n -> if (n != null) imageFile = n } }) {
+                                    Icon(Icons.Filled.AddAPhoto, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                                    Text(if (model == null) S.addPhoto.s() else S.changePhoto.s())
+                                }
                             }
                         }
-                    }
-                }
-            }
-            // ---- Photo ----
-            SectionCard(title = S.photo.s(), icon = Icons.Filled.Image) {
-                val model = ctx.platform.imagePath(imageFile) ?: imageUrl.ifBlank { null } ?: youtubeThumb(url)
-                if (model != null) {
-                    PropertyImage(model, type, Modifier.fillMaxWidth().height(180.dp).clip(MaterialTheme.shapes.large))
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (route.prefillImages.size > 1) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        route.prefillImages.forEach { f ->
-                            PropertyImage(ctx.platform.imagePath(f), type, Modifier.size(64.dp).clip(MaterialTheme.shapes.small)
-                                .border(if (f == imageFile) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
-                                .clickable { imageFile = f })
+                        1 -> {
+                            SectionCard(title = S.location.s(), icon = Icons.Filled.Place) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val la = lat
+                                val ln = lng
+                                if (la != null && ln != null && com.hark.sothudiary.ui.map.isValidCoord(la, ln)) {
+                                    Box(Modifier.fillMaxWidth().height(170.dp).clip(MaterialTheme.shapes.medium)) {
+                                        GeoMap(
+                                            modifier = Modifier.fillMaxSize(),
+                                            pins = listOf(MapPin("p", la, ln, title, color = 0xFFD32F2F)),
+                                            centerLat = la, centerLng = ln, zoom = 15.0, cameraKey = la to ln,
+                                            onTap = { _, _ -> picking = true },
+                                        )
+                                    }
+                                    if (approximatePin) Text(Tr("Approximate from listing. Check the plot pin.", "விளம்பரத்தின் தோராயமான இடம். சொத்தின் பின்னைச் சரிபாருங்கள்.").s(), style = MaterialTheme.typography.labelMedium)
+                                    if (address.isNotBlank()) Text(address, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(dec(la, 6) + ", " + dec(ln, 6), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { picking = true }) {
+                                            Icon(Icons.Filled.EditLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(S.changeOnMap.s())
+                                        }
+                                        TextButton(onClick = { lat = null; lng = null; address = "" }) { Text(S.removePin.s()) }
+                                    }
+                                } else {
+                                    Button(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+                                        Icon(Icons.Filled.Map, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(S.pickOnMap.s())
+                                    }
+                                    Text(S.pinWhy.s(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Field(locality, { locality = it }, S.locality.s(), supporting = S.localityHint.s(), autoFilled = "locality" in auto)
+                                Row {
+                                    Field(taluk, { taluk = it }, S.taluk.s(), Modifier.weight(1f))
+                                    Spacer(Modifier.width(8.dp))
+                                    Field(district, { district = it }, S.district.s(), Modifier.weight(1f), autoFilled = "district" in auto)
+                                }
+                            }
+                            }
                         }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                OutlinedButton(onClick = { ctx.platform.pickImage { n -> if (n != null) imageFile = n } }) {
-                    Icon(Icons.Filled.AddAPhoto, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                    Text(if (model == null) S.addPhoto.s() else S.changePhoto.s())
-                }
-            }
-            SectionCard(title = S.basics.s()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field(title, { title = it }, S.title.s(), supporting = S.titleHint.s(), error = needNameError, autoFilled = "title" in auto)
-                    Text(S.type.s(), style = MaterialTheme.typography.labelLarge)
-                    ChoiceChips(PropertyType.entries, type, { it.tr().s() }) { type = it; typeTouched = true; auto = auto - "type" }
-                    if ("type" in auto) Text("✨ " + S.autoFilledCheck.s(), color = AutoFillColor, style = MaterialTheme.typography.labelMedium)
-                    if (claims.isNotEmpty()) {
-                        Text(S.postClaims.s(), style = MaterialTheme.typography.labelLarge)
-                        ClaimChips(claims)
-                    }
-                    Text(S.status.s(), style = MaterialTheme.typography.labelLarge)
-                    ChoiceChips(DealStatus.entries, status, { it.tr().s() }) { status = it }
-                }
-            }
-            SectionCard(title = S.sizeAndPrice.s()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row {
-                        Field(size, { size = it }, S.sizeLabel.s(), Modifier.weight(1f), keyboard = KeyboardType.Decimal, error = sizeError, autoFilled = "size" in auto)
-                    }
-                    ChoiceChips(AreaUnit.entries, unit, { it.tr().s() }) { unit = it }
-                    if (sizeVal != null && sizeVal > 0) {
-                        Text(
-                            S.sizeConverted.f(dec(toCents(sizeVal, unit), 2), dec(toCents(sizeVal, unit) / 100.0, 3), dec(toSqft(sizeVal, unit), 0)),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Field(price, { price = it }, S.askingPrice.s(), keyboard = KeyboardType.Text, supporting = S.priceInputHint.s(), error = priceError, autoFilled = "price" in auto)
-                    if (priceVal != null && priceVal > 0) {
-                        val perCent = if (sizeVal != null && sizeVal > 0) priceVal / toCents(sizeVal, unit) else null
-                        val perSqft = if (sizeVal != null && sizeVal > 0) priceVal / toSqft(sizeVal, unit) else null
-                        Text(
-                            rupees(priceVal) + " = " + priceShort(priceVal, lang) +
-                                (perCent?.let { "  •  " + priceShort(it.toLong(), lang) + S.perCentSlash.s() } ?: "") +
-                                (perSqft?.let { "  •  " + rupees(it.toLong()) + S.perSqftSlash.s() } ?: ""),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-            }
-            SectionCard(title = S.location.s(), icon = Icons.Filled.Place) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val la = lat
-                    val ln = lng
-                    if (la != null && ln != null && com.hark.sothudiary.ui.map.isValidCoord(la, ln)) {
-                        Box(Modifier.fillMaxWidth().height(170.dp).clip(MaterialTheme.shapes.medium)) {
-                            GeoMap(
-                                modifier = Modifier.fillMaxSize(),
-                                pins = listOf(MapPin("p", la, ln, title, color = 0xFFD32F2F)),
-                                centerLat = la, centerLng = ln, zoom = 15.0, cameraKey = la to ln,
-                                onTap = { _, _ -> picking = true },
+                        2 -> {
+                            SectionCard(title = S.source.s()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Field(url, { url = it }, S.sourceLink.s(), keyboard = KeyboardType.Uri)
+                                Row { Pill(S.detected.s() + ": " + platform.tr().s(), platformColor(platform)) }
+                                Field(caption, { caption = it }, S.caption.s(), singleLine = false, minLines = 2, autoFilled = "caption" in auto)
+                            }
+                            }
+                            SectionCard(title = S.broker.s()) {
+                            val noBroker: Broker? = null
+                            val options: List<Broker?> = listOf(noBroker) + data.brokers
+                            DropdownSelector(
+                                label = S.selectBroker.s(),
+                                current = brokerId?.let { id -> data.brokers.firstOrNull { it.id == id }?.name } ?: S.noBroker.s(),
+                                options = options,
+                                optionLabel = { it?.name ?: S.noBroker.of(lang) },
+                                onSelect = { brokerId = it?.id },
                             )
-                        }
-                        if (address.isNotBlank()) Text(address, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(dec(la, 6) + ", " + dec(ln, 6), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { picking = true }) {
-                                Icon(Icons.Filled.EditLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(S.changeOnMap.s())
+                            TextButton(onClick = { quickBroker = true }) { Text(S.addNewBroker.s()) }
+                            if (brokerId == null && newBrokerPhone.isNotBlank()) {
+                                Column(
+                                    Modifier.fillMaxWidth().background(AutoFillColor.copy(alpha = 0.08f), MaterialTheme.shapes.medium).padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text("✨ " + S.phoneFound.f(newBrokerPhone), fontWeight = FontWeight.SemiBold, color = AutoFillColor)
+                                    Field(newBrokerName, { newBrokerName = it }, S.brokerNameOptional.s())
+                                    Row(Modifier.clickable { createBroker = !createBroker }, verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(checked = createBroker, onCheckedChange = { createBroker = it })
+                                        Text(S.createBrokerOnSave.s(), style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            } else if ("broker" in auto && brokerId != null) {
+                                Text("✨ " + S.brokerMatched.s(), color = AutoFillColor, style = MaterialTheme.typography.labelMedium)
                             }
-                            TextButton(onClick = { lat = null; lng = null; address = "" }) { Text(S.removePin.s()) }
-                        }
-                    } else {
-                        Button(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Filled.Map, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(S.pickOnMap.s())
-                        }
-                        Text(S.pinWhy.s(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Field(locality, { locality = it }, S.locality.s(), supporting = S.localityHint.s(), autoFilled = "locality" in auto)
-                    Row {
-                        Field(taluk, { taluk = it }, S.taluk.s(), Modifier.weight(1f))
-                        Spacer(Modifier.width(8.dp))
-                        Field(district, { district = it }, S.district.s(), Modifier.weight(1f), autoFilled = "district" in auto)
-                    }
-                }
-            }
-            SectionCard(title = S.source.s()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field(url, { url = it }, S.sourceLink.s(), keyboard = KeyboardType.Uri)
-                    Row { Pill(S.detected.s() + ": " + platform.tr().s(), platformColor(platform)) }
-                    Field(caption, { caption = it }, S.caption.s(), singleLine = false, minLines = 2, autoFilled = "caption" in auto)
-                }
-            }
-            SectionCard(title = S.broker.s()) {
-                val noBroker: Broker? = null
-                val options: List<Broker?> = listOf(noBroker) + data.brokers
-                DropdownSelector(
-                    label = S.selectBroker.s(),
-                    current = brokerId?.let { id -> data.brokers.firstOrNull { it.id == id }?.name } ?: S.noBroker.s(),
-                    options = options,
-                    optionLabel = { it?.name ?: S.noBroker.of(lang) },
-                    onSelect = { brokerId = it?.id },
-                )
-                TextButton(onClick = { quickBroker = true }) { Text(S.addNewBroker.s()) }
-                if (brokerId == null && newBrokerPhone.isNotBlank()) {
-                    Column(
-                        Modifier.fillMaxWidth().background(AutoFillColor.copy(alpha = 0.08f), MaterialTheme.shapes.medium).padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text("✨ " + S.phoneFound.f(newBrokerPhone), fontWeight = FontWeight.SemiBold, color = AutoFillColor)
-                        Field(newBrokerName, { newBrokerName = it }, S.brokerNameOptional.s())
-                        Row(Modifier.clickable { createBroker = !createBroker }, verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = createBroker, onCheckedChange = { createBroker = it })
-                            Text(S.createBrokerOnSave.s(), style = MaterialTheme.typography.bodyMedium)
+                            }
+                            SectionCard(title = S.notes.s()) {
+                            Field(notes, { notes = it }, S.notes.s(), singleLine = false, minLines = 3)
+                            }
                         }
                     }
-                } else if ("broker" in auto && brokerId != null) {
-                    Text("✨ " + S.brokerMatched.s(), color = AutoFillColor, style = MaterialTheme.typography.labelMedium)
+                    PrimaryButton(S.save.s(), { save() }, Modifier.fillMaxWidth(), icon = Icons.Filled.Check)
+                    Spacer(Modifier.height(40.dp))
                 }
             }
-            SectionCard(title = S.notes.s()) {
-                Field(notes, { notes = it }, S.notes.s(), singleLine = false, minLines = 3)
-            }
-            PrimaryButton(S.save.s(), { save() }, Modifier.fillMaxWidth(), icon = Icons.Filled.Check)
-            Spacer(Modifier.height(40.dp))
         }
     }
 
@@ -560,6 +589,7 @@ fun PropertyEditScreen(ctx: AppContext, route: Route.PropertyEdit) {
                 lat = pl.lat
                 lng = pl.lng
                 address = pl.address
+                approximatePin = false
                 if (pl.locality.isNotBlank()) locality = pl.locality
                 if (pl.taluk.isNotBlank()) taluk = pl.taluk
                 if (pl.district.isNotBlank()) district = pl.district

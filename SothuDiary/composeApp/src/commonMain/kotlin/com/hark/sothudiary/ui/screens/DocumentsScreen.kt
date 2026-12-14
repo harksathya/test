@@ -156,7 +156,7 @@ fun DocumentsScreen(ctx: AppContext, propertyId: String) {
                     Text(S8.changedSince.s(), style = MaterialTheme.typography.bodySmall, color = LocalBrand.current.warnText)
                 AnalysisView(a, lang)
             }
-            LandDetailsSection(ctx, p)
+            LandRecordLink(ctx, p)
         }
         if (picking) KindPicker(onDismiss = { picking = false }) { kind ->
             picking = false

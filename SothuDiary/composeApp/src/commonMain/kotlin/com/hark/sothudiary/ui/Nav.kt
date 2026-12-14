@@ -12,6 +12,8 @@ enum class Tab(val inBottomBar: Boolean) {
 
 sealed interface Route {
     data class PropertyDetail(val id: String) : Route
+    data class PropertyChecks(val id: String) : Route
+    data class PropertyLandRecord(val id: String) : Route
     data class PropertyEdit(
         val id: String?,
         val prefillUrl: String = "",
