@@ -499,7 +499,7 @@ fun LandCheckScreen(ctx: AppContext, propertyId: String) {
                             Box(Modifier.fillMaxWidth().height(235.dp).clip(MaterialTheme.shapes.medium)) {
                                 GeoMap(
                                     modifier = Modifier.fillMaxSize(),
-                                    pins = listOf(MapPin("village-preview", preview.lat, preview.lng, hint.village)),
+                                    pins = listOf(MapPin("village-preview", preview.lat, preview.lng, hint.village, color = 0xFF8E641D)),
                                     centerLat = preview.lat, centerLng = preview.lng, zoom = 15.0,
                                     cameraKey = preview.lat to preview.lng, onTap = { _, _ -> picking = true },
                                 )
